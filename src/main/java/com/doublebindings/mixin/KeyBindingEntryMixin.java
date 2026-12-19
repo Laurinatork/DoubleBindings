@@ -27,7 +27,10 @@ public abstract class KeyBindingEntryMixin {
  }
  @Inject(method="render",at=@At("TAIL"))
  private void doublebindings$render(DrawContext ctx,int mouseX,int mouseY,boolean hovered,float delta,CallbackInfo ci){
-  if(doublebindings$manageButton!=null){doublebindings$manageButton.setPosition(resetButton.getX()-24,resetButton.getY());doublebindings$manageButton.render(ctx,mouseX,mouseY,delta);}
+  if(doublebindings$manageButton!=null){
+   doublebindings$manageButton.setPosition(resetButton.getX()+resetButton.getWidth()+4,resetButton.getY());
+   doublebindings$manageButton.render(ctx,mouseX,mouseY,delta);
+  }
  }
  @Inject(method="children",at=@At("RETURN"),cancellable=true)
  private void doublebindings$children(CallbackInfoReturnable<List<? extends Element>> cir){
