@@ -34,7 +34,7 @@ public final class DoubleBindingsConfig {
  }
  public static List<InputUtil.Key> getExtraKeys(KeyBinding b){return List.copyOf(EXTRA.getOrDefault(b.getId(),List.of()));}
  public static boolean add(KeyBinding b,InputUtil.Key key){
-  if(key==null||key.equals(b.getBoundKey())||conflicts(key,b)) return false;
+  if(key==null||key.equals(((KeyBindingAccessor)b).doublebindings$getBoundKey())||conflicts(key,b)) return false;
   List<InputUtil.Key> list=EXTRA.computeIfAbsent(b.getId(),k->new ArrayList<>());
   if(list.contains(key)) return false;
   list.add(key); register(key,b); KeyBinding.updateKeysByCode(); save(); return true;
