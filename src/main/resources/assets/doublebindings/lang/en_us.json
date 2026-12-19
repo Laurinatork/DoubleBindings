@@ -24,5 +24,9 @@
   "doublebindings.config.author": "Developer",
   "doublebindings.in_use": "Already used by this action",
   "doublebindings.primary_conflict": "This action already uses this key as its primary binding.",
-  "doublebindings.config.description": "Multiple keys per action and shared bindings."
+  "doublebindings.config.description": "Multiple keys per action and shared bindings.",
+  "doublebindings.config.save": "Save now",
+  "doublebindings.config.saved": "Settings saved",
+  "doublebindings.config.save_failed": "Could not save settings",
+  "doublebindings.config.recovery": "Invalid configuration will be backed up on save"
 }

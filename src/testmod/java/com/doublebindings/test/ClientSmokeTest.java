@@ -126,6 +126,22 @@ public final class ClientSmokeTest implements ClientModInitializer {
                 press(client.currentScreen, "reset", false);
                 press(client.currentScreen, "confirm_reset", false);
                 check(Bindings.settings().equals(ModSettings.DEFAULTS), "Reset");
+                press(client.currentScreen, "save", false);
+                check(!Bindings.saveFailed() && !Bindings.needsRecovery(), "Manual save");
+                var backup = config.resolveSibling("smoke-backup.json");
+                Files.move(config, backup, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                try {
+                    Files.createDirectory(config);
+                    Files.writeString(config.resolve("occupied"), "test");
+                    press(client.currentScreen, "save", false);
+                    check(Bindings.saveFailed(), "Save failure feedback");
+                } finally {
+                    Files.deleteIfExists(config.resolve("occupied"));
+                    Files.deleteIfExists(config);
+                    Files.move(backup, config, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+                press(client.currentScreen, "save", false);
+                check(!Bindings.saveFailed(), "Save retry");
                 press(client.currentScreen, "keybindings", false);
                 press(client.currentScreen, "keyboard", true);
                 check(!Bindings.settings().keyboard(), "Keyboard toggle");

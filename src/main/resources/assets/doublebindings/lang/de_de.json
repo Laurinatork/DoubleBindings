@@ -24,5 +24,9 @@
   "doublebindings.config.author": "Entwicklung",
   "doublebindings.in_use": "Diese Aktion nutzt die Taste bereits",
   "doublebindings.primary_conflict": "Diese Taste ist für diese Aktion bereits als Hauptbelegung vergeben.",
-  "doublebindings.config.description": "Mehrere Tasten pro Aktion und gemeinsame Belegungen."
+  "doublebindings.config.description": "Mehrere Tasten pro Aktion und gemeinsame Belegungen.",
+  "doublebindings.config.save": "Jetzt speichern",
+  "doublebindings.config.saved": "Einstellungen gespeichert",
+  "doublebindings.config.save_failed": "Einstellungen konnten nicht gespeichert werden",
+  "doublebindings.config.recovery": "Ungültige Konfiguration wird beim Speichern gesichert"
 }

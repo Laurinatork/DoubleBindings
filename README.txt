@@ -1,13 +1,13 @@
-DoubleBindings 3.1.0
+DoubleBindings 3.1.1
 Minecraft 1.21.11 | Fabric | Java 21
 
 Install Fabric Loader and Fabric API, then place
-DoubleBindings-3.1.0-1.21.11.jar in your mods folder. Mod Menu 17 is optional.
+DoubleBindings-3.1.1-1.21.11.jar in your mods folder. Mod Menu 17 is optional.
 
 Settings
 Open DoubleBindings in Mod Menu to access General, Keybindings and About.
-General enables or disables alternatives and resets preferences after
-confirmation. Resetting preferences preserves bindings and profiles.
+General enables or disables alternatives, offers a manual save, and resets preferences after
+confirmation. Changes still save automatically. The screen reports save failures and allows a retry. Resetting preferences preserves bindings and profiles.
 Keybindings opens the standard controls screen or the profile manager.
 Keyboard and mouse switches affect alternatives only. Minecraft's primary
 bindings remain available and are shared across profiles.

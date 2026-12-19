@@ -26,6 +26,7 @@ public final class Bindings {
     private static final Set<ActiveChord> DOWN_ALIASES = new HashSet<>();
     private static String profile = "Default";
     private static boolean invalidConfig;
+    private static boolean saveFailed;
     private static ModSettings settings = ModSettings.DEFAULTS;
     private static final int MODIFIERS = GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL
             | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER;
@@ -53,6 +54,7 @@ public final class Bindings {
     public static void load() {
         releaseAliases();
         invalidConfig = false;
+        saveFailed = false;
         PROFILES.clear();
         settings = ModSettings.DEFAULTS;
         profile = "Default";
@@ -178,7 +180,10 @@ public final class Bindings {
         if (keys.isEmpty()) current().remove(id);
         save();
     }
-    private static void save() {
+    public static boolean saveNow() { return save(); }
+    public static boolean saveFailed() { return saveFailed; }
+    public static boolean needsRecovery() { return invalidConfig; }
+    private static boolean save() {
         JsonObject root = new JsonObject();
         root.addProperty("schemaVersion", 3);
         root.add("settings", settings.write());
@@ -216,8 +221,12 @@ public final class Bindings {
                 Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException ex) {
+            saveFailed = true;
             LOG.warn("Could not save {}", path, ex);
+            return false;
         }
+        saveFailed = false;
+        return true;
     }
 
     public static int modifierFor(InputUtil.Key key) {
