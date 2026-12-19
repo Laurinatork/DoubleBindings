@@ -22,7 +22,10 @@ public final class Bindings {
     private static final Map<String, Map<String, List<Chord>>> PROFILES = new LinkedHashMap<>();
     private static final Set<InputUtil.Key> HELD = new HashSet<>();
     private static final Set<String> ACTIVE = new HashSet<>();
+    private record ActiveChord(String action, Chord chord) {}
+    private static final Set<ActiveChord> DOWN_ALIASES = new HashSet<>();
     private static String profile = "Default";
+    private static ModSettings settings = ModSettings.DEFAULTS;
     private static final int MODIFIERS = GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL
             | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER;
 
@@ -48,11 +51,14 @@ public final class Bindings {
 
     public static void load() {
         PROFILES.clear();
+        settings = ModSettings.DEFAULTS;
         profile = "Default";
         Path path = file();
         if (Files.exists(path)) {
             try {
                 JsonObject root = JSON.fromJson(Files.readString(path), JsonObject.class);
+                if (root != null && root.has("settings") && root.get("settings").isJsonObject())
+                    settings = ModSettings.read(root.getAsJsonObject("settings"));
                 if (root != null && root.has("profiles") && root.get("profiles").isJsonObject()) {
                     for (var entry : root.getAsJsonObject("profiles").entrySet()) {
                         if (entry.getValue().isJsonObject())
@@ -101,6 +107,11 @@ public final class Bindings {
         return InputUtil.fromTranslationKey(value);
     }
 
+    public static ModSettings settings() { return settings; }
+    public static void setSettings(ModSettings value) {
+        settings = Objects.requireNonNull(value);
+        save();
+    }
     public static String profile() { return profile; }
     public static List<String> profiles() { return List.copyOf(PROFILES.keySet()); }
     public static boolean createProfile(String name) {
@@ -135,12 +146,31 @@ public final class Bindings {
         current().computeIfAbsent(id, ignored -> new ArrayList<>()).add(new Chord(InputUtil.UNKNOWN_KEY, 0));
         save();
     }
-    public static void set(String id, int index, Chord chord) {
+    public static boolean set(String id, int index, Chord chord) {
         List<Chord> keys = current().get(id);
-        if (keys == null || index < 0 || index >= keys.size()) return;
-        if (!keys.contains(chord) || keys.get(index).equals(chord)) keys.set(index, chord);
+        if (keys == null || index < 0 || index >= keys.size() || chord.key().equals(InputUtil.UNKNOWN_KEY))
+            return false;
+        for (var entry : current().entrySet()) {
+            List<Chord> alternatives = entry.getValue();
+            for (int i = 0; i < alternatives.size(); i++) {
+                if (entry.getKey().equals(id) && i == index) continue;
+                if (alternatives.get(i).equals(chord)) return false;
+            }
+        }
+        if (isPrimaryKey(chord.key())) return false;
+        keys.set(index, chord);
         save();
+        return true;
     }
+    public static boolean isPrimaryKey(InputUtil.Key key) {
+        var client = net.minecraft.client.MinecraftClient.getInstance();
+        if (client == null || client.options == null || client.options.allKeys == null) return false;
+        for (KeyBinding binding : client.options.allKeys) {
+            if (((KeyBindingAccess) binding).doublebindings$boundKey().equals(key)) return true;
+        }
+        return false;
+    }
+
     public static void remove(String id, int index) {
         List<Chord> keys = current().get(id);
         if (keys == null || index < 0 || index >= keys.size()) return;
@@ -151,6 +181,8 @@ public final class Bindings {
     private static void save() {
         releaseAliases();
         JsonObject root = new JsonObject();
+        root.addProperty("schemaVersion", 3);
+        root.add("settings", settings.write());
         root.addProperty("active", profile);
         JsonObject profiles = new JsonObject();
         PROFILES.forEach((name, bindings) -> {
@@ -196,20 +228,23 @@ public final class Bindings {
         return result;
     }
     private static boolean matches(Chord chord, int modifiers) {
-        return HELD.contains(chord.key) && (modifiers & chord.modifiers) == chord.modifiers;
+        return settings.enabled() && (chord.key.getCategory() == InputUtil.Type.MOUSE ? settings.mouse() : settings.keyboard())
+                && HELD.contains(chord.key) && (modifiers & ~modifierFor(chord.key)) == chord.modifiers
+                && !isPrimaryKey(chord.key);
     }
     public static void onPress(InputUtil.Key key) {
-        int modifiers = heldModifiers();
+        if (!settings.enabled()) return;
         current().forEach((id, chords) -> {
             KeyBinding target = KeyBinding.byId(id);
             if (target == null || ((KeyBindingAccess) target).doublebindings$boundKey().equals(key)) return;
-            if (chords.stream().anyMatch(c -> c.key.equals(key) && matches(c, modifiers))) {
+            if (chords.stream().anyMatch(c -> c.key.equals(key) && DOWN_ALIASES.contains(new ActiveChord(id, c)))) {
                 KeyBindingAccess access = (KeyBindingAccess) target;
                 access.doublebindings$setTimesPressed(access.doublebindings$getTimesPressed() + 1);
             }
         });
     }
     public static void onState(InputUtil.Key key, boolean pressed) {
+        if (!settings.enabled()) return;
         if (pressed) HELD.add(key);
         else HELD.remove(key);
         int modifiers = heldModifiers();
@@ -217,7 +252,12 @@ public final class Bindings {
             KeyBinding target = KeyBinding.byId(id);
             if (target == null) return;
             InputUtil.Key primary = ((KeyBindingAccess) target).doublebindings$boundKey();
-            boolean active = chords.stream().anyMatch(c -> !c.key.equals(primary) && matches(c, modifiers));
+            for (Chord chord : chords) {
+                ActiveChord state = new ActiveChord(id, chord);
+                if (chord.key.equals(primary) || !matches(chord, modifiers)) DOWN_ALIASES.remove(state);
+                else if (pressed && chord.key.equals(key)) DOWN_ALIASES.add(state);
+            }
+            boolean active = chords.stream().anyMatch(c -> DOWN_ALIASES.contains(new ActiveChord(id, c)));
             boolean previous = ACTIVE.contains(id);
             if (active == previous) {
                 if (!pressed && primary.equals(key) && active) target.setPressed(true);
@@ -234,7 +274,8 @@ public final class Bindings {
             if (target != null) target.setPressed(false);
         }
         ACTIVE.clear();
+        DOWN_ALIASES.clear();
         HELD.clear();
     }
-    public static void clearHeld() { ACTIVE.clear(); HELD.clear(); }
+    public static void clearHeld() { ACTIVE.clear(); DOWN_ALIASES.clear(); HELD.clear(); }
 }

@@ -3,14 +3,17 @@ package com.doublebindings.test;
 import com.doublebindings.*;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.minecraft.client.gui.screen.option.KeybindsScreen;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.option.ControlsListWidget;
+import net.minecraft.client.gui.screen.option.KeybindsScreen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.input.MouseInput;
-import net.minecraft.client.gui.Click;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
+import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 import java.nio.file.Files;
@@ -18,12 +21,56 @@ import java.nio.file.Files;
 public final class ClientSmokeTest implements ClientModInitializer {
     private int ticks;
 
+    private static void press(Screen screen, String label, boolean toggle) {
+        String expected = Text.translatable("doublebindings.config." + label).getString();
+        ButtonWidget button = screen.children().stream().filter(e -> e instanceof ButtonWidget b
+                && (toggle ? b.getMessage().getString().startsWith(expected) : b.getMessage().getString().equals(expected)))
+                .map(e -> (ButtonWidget) e).findFirst().orElseThrow();
+        button.onPress(new KeyInput(257, 0, 0));
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (++ticks != 100) return;
             String result = "FAIL";
             try {
+                var config = FabricLoader.getInstance().getConfigDir().resolve("doublebindings.json");
+                Files.createDirectories(config.getParent());
+                Files.writeString(config, "{\"key.jump\":[\"KEYSYM:82\",\"MOUSE:3\"]}");
+                Bindings.load();
+                String jump = client.options.jumpKey.getId();
+                check(Bindings.keys(jump).size() == 2, "V1 migration");
+                Files.writeString(config, "{\"active\":\"Default\",\"profiles\":{\"Default\":{\"key.jump\":[{\"key\":\"key.keyboard.r\",\"modifiers\":2}]}}}");
+                Bindings.load();
+                check(Bindings.keys(jump).size() == 1 && Bindings.settings().enabled(), "V2 migration");
+                Files.writeString(config, "{\"active\":\"Default\",\"profiles\":{\"Default\":{}}}");
+                Bindings.load();
+
+                check(FabricLoader.getInstance().isModLoaded("modmenu"), "Mod Menu missing");
+                Screen configScreen = new ModMenuIntegration().getModConfigScreenFactory().create(client.currentScreen);
+                check(configScreen instanceof ConfigScreen, "Mod Menu factory");
+                client.setScreen(configScreen);
+                press(client.currentScreen, "enabled", true);
+                check(!Bindings.settings().enabled(), "Enable toggle");
+                Bindings.load();
+                check(!Bindings.settings().enabled(), "Settings persistence");
+                press(client.currentScreen, "reset", false);
+                press(client.currentScreen, "confirm_reset", false);
+                check(Bindings.settings().equals(ModSettings.DEFAULTS), "Reset");
+                press(client.currentScreen, "keybindings", false);
+                press(client.currentScreen, "keyboard", true);
+                check(!Bindings.settings().keyboard(), "Keyboard toggle");
+                press(client.currentScreen, "keyboard", true);
+                press(client.currentScreen, "mouse", true);
+                check(!Bindings.settings().mouse(), "Mouse toggle");
+                press(client.currentScreen, "mouse", true);
+                press(client.currentScreen, "about", false);
+
                 client.setScreen(new KeybindsScreen(client.currentScreen, client.options));
                 var field = KeybindsScreen.class.getDeclaredField("controlsList");
                 field.setAccessible(true);
@@ -31,43 +78,58 @@ public final class ClientSmokeTest implements ClientModInitializer {
                 var entry = list.children().stream().filter(e -> e instanceof Editor.PrimaryEntry p
                     && p.doublebindings$binding() == client.options.jumpKey).findFirst().orElseThrow();
                 ((ButtonWidget) entry.children().getLast()).onPress(new KeyInput(257, 0, 0));
-                if (!Editor.capturing()) throw new AssertionError("Capture did not start");
-                InputUtil.Key key = InputUtil.Type.KEYSYM.createFromCode(82);
+                client.currentScreen.keyPressed(new KeyInput(GLFW.GLFW_KEY_SPACE, 0, 0));
+                check(Editor.capturing() && Editor.hasConflict(), "Primary conflict");
+                client.currentScreen.keyPressed(new KeyInput(GLFW.GLFW_KEY_R, 0, GLFW.GLFW_MOD_CONTROL));
+                check(!Editor.capturing() && list.children().stream().anyMatch(e -> e instanceof AlternativeEntry), "Capture");
+                InputUtil.Key key = InputUtil.Type.KEYSYM.createFromCode(GLFW.GLFW_KEY_R);
                 InputUtil.Key ctrl = InputUtil.Type.KEYSYM.createFromCode(GLFW.GLFW_KEY_LEFT_CONTROL);
-                client.currentScreen.keyPressed(new KeyInput(82, 0, GLFW.GLFW_MOD_CONTROL));
-                if (list.children().stream().noneMatch(e -> e instanceof AlternativeEntry))
-                    throw new AssertionError("No alternative row");
+                Bindings.add("key.sneak");
+                int last = Bindings.keys("key.sneak").size() - 1;
+                check(!Bindings.set("key.sneak", last, new Bindings.Chord(key, GLFW.GLFW_MOD_CONTROL)), "Duplicate conflict");
+                Bindings.remove("key.sneak", last);
+
+                Bindings.setSettings(ModSettings.DEFAULTS.withKeyboard(false));
+                KeyBinding.setKeyPressed(ctrl, true);
                 KeyBinding.setKeyPressed(key, true);
                 KeyBinding.onKeyPressed(key);
-                if (client.options.jumpKey.isPressed() || client.options.jumpKey.wasPressed())
-                    throw new AssertionError("Missing modifier was accepted");
+                check(!client.options.jumpKey.isPressed() && !client.options.jumpKey.wasPressed(), "Keyboard disabled");
+                KeyBinding.setKeyPressed(key, false);
+                KeyBinding.setKeyPressed(ctrl, false);
+                Bindings.setSettings(ModSettings.DEFAULTS);
+                KeyBinding.setKeyPressed(key, true);
+                KeyBinding.onKeyPressed(key);
+                check(!client.options.jumpKey.isPressed() && !client.options.jumpKey.wasPressed(), "Missing modifier");
                 KeyBinding.setKeyPressed(key, false);
                 KeyBinding.setKeyPressed(ctrl, true);
                 KeyBinding.setKeyPressed(key, true);
                 KeyBinding.onKeyPressed(key);
-                if (!client.options.jumpKey.isPressed() || !client.options.jumpKey.wasPressed())
-                    throw new AssertionError("Chord did not dispatch");
+                check(client.options.jumpKey.isPressed() && client.options.jumpKey.wasPressed(), "Chord dispatch");
                 KeyBinding.setKeyPressed(ctrl, false);
-                if (client.options.jumpKey.isPressed()) throw new AssertionError("Modifier release failed");
+                check(!client.options.jumpKey.isPressed(), "Modifier release");
                 KeyBinding.setKeyPressed(key, false);
-                if (!Bindings.createProfile("Smoke")) throw new AssertionError("Profile creation failed");
-                Bindings.remove(client.options.jumpKey.getId(), 0);
+
+                check(Bindings.createProfile("Smoke"), "Profile creation");
+                Bindings.remove(jump, 0);
                 InputUtil.Key mouse = InputUtil.Type.MOUSE.createFromCode(3);
-                Bindings.add(client.options.jumpKey.getId());
-                Editor.begin(client.options.jumpKey.getId(), 0);
+                Bindings.add(jump);
+                Editor.begin(jump, 0);
                 client.currentScreen.mouseClicked(new Click(0, 0, new MouseInput(3, 0)), false);
+                Bindings.setSettings(ModSettings.DEFAULTS.withMouse(false));
                 KeyBinding.setKeyPressed(mouse, true);
                 KeyBinding.onKeyPressed(mouse);
-                if (!client.options.jumpKey.isPressed() || !client.options.jumpKey.wasPressed())
-                    throw new AssertionError("Mouse did not dispatch");
+                check(!client.options.jumpKey.isPressed() && !client.options.jumpKey.wasPressed(), "Mouse disabled");
+                KeyBinding.setKeyPressed(mouse, false);
+                Bindings.setSettings(ModSettings.DEFAULTS);
+                KeyBinding.setKeyPressed(mouse, true);
+                KeyBinding.onKeyPressed(mouse);
+                check(client.options.jumpKey.isPressed() && client.options.jumpKey.wasPressed(), "Mouse dispatch");
                 KeyBinding.setKeyPressed(mouse, false);
                 Bindings.load();
-                if (!Bindings.profile().equals("Smoke") ||
-                    !Bindings.keys(client.options.jumpKey.getId()).getFirst().key().equals(mouse))
-                    throw new AssertionError("Profile persistence failed");
+                check(Bindings.profile().equals("Smoke") && Bindings.keys(jump).getFirst().key().equals(mouse), "Profile persistence");
                 Bindings.selectProfile("Default");
-                if (Bindings.keys(client.options.jumpKey.getId()).isEmpty()) throw new AssertionError("Copy isolation failed");
-                Bindings.remove(client.options.jumpKey.getId(), 0);
+                check(!Bindings.keys(jump).isEmpty(), "Profile copy isolation");
+                Bindings.remove(jump, 0);
                 Bindings.deleteProfile("Smoke");
                 client.setScreen(new ProfileScreen(client.currentScreen, 0));
                 result = "PASS";

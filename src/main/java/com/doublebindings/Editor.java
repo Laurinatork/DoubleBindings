@@ -11,6 +11,7 @@ public final class Editor {
     private static String action;
     private static int index = -1;
     private static InputUtil.Key pendingModifier;
+    private static boolean conflict;
 
     private Editor() {}
 
@@ -21,6 +22,7 @@ public final class Editor {
     public static boolean capturing() { return action != null; }
 
     public static void begin(String id, int position) {
+        conflict = false;
         action = id;
         index = position;
         pendingModifier = null;
@@ -28,7 +30,11 @@ public final class Editor {
 
     public static void finish(InputUtil.Key key, int modifiers) {
         if (action == null) return;
-        Bindings.set(action, index, new Bindings.Chord(key, modifiers));
+        if (!Bindings.set(action, index, new Bindings.Chord(key, modifiers))) {
+            conflict = true;
+            pendingModifier = null;
+            return;
+        }
         action = null;
         index = -1;
         pendingModifier = null;
@@ -44,6 +50,8 @@ public final class Editor {
     public static void releaseModifier(InputUtil.Key key) {
         if (capturing() && key.equals(pendingModifier)) finish(key, 0);
     }
+
+    public static boolean hasConflict() { return conflict; }
 
     public static boolean selected(String id, int position) {
         return id.equals(action) && position == index;
