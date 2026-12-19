@@ -1,47 +1,51 @@
-DoubleBindings 1.0.0 — Minecraft 1.21.11 / Fabric
+DoubleBindings 3.1.1
+Minecraft 1.21.11 | Fabric | Java 21
 
-WHAT IT DOES
-Adds alternative keys to existing Minecraft key bindings. For example, a
-binding can be activated by its normal key OR an extra keyboard/mouse key.
-It does not make one key trigger multiple different actions.
+Install Fabric Loader and Fabric API, then place
+DoubleBindings-3.1.1-1.21.11.jar in your mods folder. Mod Menu 17 is optional.
 
-CONFIGURATION
-After the first launch, edit:
-  .minecraft/config/doublebindings.json
+Settings
+Open DoubleBindings in Mod Menu to access General, Keybindings and About.
+General enables or disables alternatives, offers a manual save, and resets preferences after
+confirmation. Changes still save automatically. The screen reports save failures and allows a retry. Resetting preferences preserves bindings and profiles.
+Keybindings opens the standard controls screen or the profile manager.
+Keyboard and mouse switches affect alternatives only. Minecraft's primary
+bindings remain available and are shared across profiles.
 
-Example:
-{
-  "key.jump": ["KEYSYM:82"],
-  "key.sneak": ["MOUSE:3"]
-}
+Controls
+Open Options > Controls > Key Binds. Use + next to an action to add an
+alternative, then select its row and press a key or mouse button. Hold Ctrl,
+Shift, Alt or Super for a combination. Press and release a modifier alone to
+bind it. Escape cancels capture. Use minus to remove an alternative.
 
-KEY FORMAT
-  KEYSYM:<number>  Keyboard key (GLFW key code)
-  MOUSE:<number>   Mouse button (GLFW button index; 0=left, 1=right, 2=middle)
+The same physical key can be assigned to multiple actions, including when
+Minecraft already uses it as a primary binding. Each action retains its
+primary binding. Identical alternatives within one action are rejected.
+Modifier combinations require the specified modifiers.
 
-The example maps R (GLFW key code 82) as an extra jump key, and mouse button
-3 as an extra sneak key. Keep the normal in-game key assignment as-is.
+Profiles
+Creating a profile copies the current alternatives. Switching profiles
+changes alternatives immediately. Deleting a profile requires confirmation
+and at least one profile must remain.
 
-BUILDING THE JAR
-A compiled JAR is not included in this source archive. The build requires
-internet access to download Minecraft/Fabric/Gradle dependencies.
+Configuration
+Settings and profiles are saved in config/doublebindings.json. Invalid JSON is
+backed up before the next save. Writes use an atomic move where supported. Version 1
+key strings and version 2 profiles are read on startup. The next save writes
+the version 3 format. Back up the file before editing it manually.
 
-Option 1 — local build:
-  1. Install JDK 21 and Gradle 8.14.3 or newer compatible with Fabric Loom.
-  2. Open a terminal in this folder.
-  3. Run: gradle build
-  4. Find the JAR in: build/libs/
+Build and test
+  Windows: .\gradlew.bat build
+  Other systems: ./gradlew build
 
-Option 2 — GitHub Actions:
-  1. Create a GitHub repository and upload the contents of this folder.
-  2. Open the repository's Actions tab.
-  3. Run "Build DoubleBindings" (or push to main/master).
-  4. Download the artifact named "DoubleBindings-1.21.11" from the run.
+The remapped JAR is in build/libs. A graphical development-client test is
+available with .\gradlew.bat verifyClientSmoke or ./gradlew verifyClientSmoke.
+It uses run/smoke, where it writes test configuration. It checks migration,
+settings, Mod Menu's screen factory, shared keyboard and mouse bindings,
+duplicate prevention, release behavior, and profile persistence. The test mod is excluded from
+the release JAR.
 
-INSTALLATION
-Put the compiled JAR in .minecraft/mods. Install Fabric Loader for Minecraft
-1.21.11. This is a client-side mod. Back up your config before editing.
-
-NOTE
-The mod only provides alternate local key assignments. Check each server's
-rules before using key-remapping features there. It does not bypass anti-cheat.
+Compatibility
+OneClient has not been tested directly. Mods that replace the controls
+screen or change key dispatch may conflict. Check the rules of the servers
+you play on. DoubleBindings does not automate or schedule player inputs.
