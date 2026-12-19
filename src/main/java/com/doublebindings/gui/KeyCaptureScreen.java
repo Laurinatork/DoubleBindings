@@ -1,6 +1,8 @@
 package com.doublebindings.gui;
 import com.doublebindings.DoubleBindingsConfig;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.Click;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.option.KeyBinding;
 import net.minecraft.client.util.InputUtil;
@@ -15,11 +17,11 @@ public class KeyCaptureScreen extends Screen {
   ctx.drawCenteredTextWithShadow(textRenderer,Text.literal("Escape to cancel"),width/2,height/2+12,0xAAAAAA);
   super.render(ctx,mx,my,delta);
  }
- @Override public boolean keyPressed(int keyCode,int scanCode,int modifiers){
-  if(keyCode==256){client.setScreen(parent);return true;}
-  finish(InputUtil.fromKeyCode(keyCode,scanCode));return true;
+ @Override public boolean keyPressed(KeyInput input){
+  if(input.isEscape()){client.setScreen(parent);return true;}
+  finish(InputUtil.fromKeyCode(input));return true;
  }
- @Override public boolean mouseClicked(double x,double y,int button){finish(InputUtil.Type.MOUSE.createFromCode(button));return true;}
+ @Override public boolean mouseClicked(Click click,boolean doubled){finish(InputUtil.Type.MOUSE.createFromCode(click.button()));return true;}
  private void finish(InputUtil.Key key){if(DoubleBindingsConfig.add(binding,key))client.setScreen(parent);else client.setScreen(new KeyCaptureScreen(parent,binding));}
  @Override public void close(){client.setScreen(parent);}
 }
