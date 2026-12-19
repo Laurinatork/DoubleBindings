@@ -1,13 +1,13 @@
-
 {
   "required": true,
   "package": "com.doublebindings.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
-    "KeyBindingAccessor",
-    "OptionsScreenMixin"
+    "KeyBindingMixin",
+    "KeyBindingAccess",
+    "ControlsListMixin",
+    "KeyBindingEntryMixin",
+    "KeybindsScreenMixin"
   ],
-  "injectors": {
-    "defaultRequire": 1
-  }
+  "injectors": { "defaultRequire": 1 }
 }
