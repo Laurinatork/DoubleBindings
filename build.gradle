@@ -2,7 +2,7 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14.10'
 }
 
-version = '1.0.0'
+version = '2.0.0'
 group = 'com.doublebindings'
 
 base {
@@ -11,7 +11,31 @@ base {
 
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
+    maven { url = 'https://maven.terraformersmc.com/releases/' }
     mavenCentral()
+}
+
+sourceSets {
+    testmod {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+loom {
+    accessWidenerPath = file('src/main/resources/doublebindings.accesswidener')
+    mods {
+        doublebindings { sourceSet sourceSets.main }
+        doublebindings_test { sourceSet sourceSets.testmod }
+    }
+    runs {
+        smokeClient {
+            client()
+            name 'DoubleBindings client smoke test'
+            source sourceSets.testmod
+            runDir 'run/smoke'
+        }
+    }
 }
 
 dependencies {
@@ -19,6 +43,7 @@ dependencies {
     mappings 'net.fabricmc:yarn:1.21.11+build.6:v2'
     modImplementation 'net.fabricmc:fabric-loader:0.18.1'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.141.1+1.21.11'
+    modCompileOnly 'com.terraformersmc:modmenu:17.0.0'
 }
 
 processResources {
@@ -29,4 +54,20 @@ processResources {
 java {
     toolchain.languageVersion = JavaLanguageVersion.of(21)
     withSourcesJar()
+}
+
+tasks.named('runSmokeClient') {
+    doFirst { delete file('run/smoke/smoke-result.txt') }
+}
+
+tasks.register('verifyClientSmoke') {
+    group = 'verification'
+    description = 'Launches a graphical development client and checks the smoke test result.'
+    dependsOn tasks.named('runSmokeClient')
+    doLast {
+        def result = file('run/smoke/smoke-result.txt')
+        if (!result.exists() || result.text.trim() != 'PASS') {
+            throw new GradleException('Client smoke test failed. See run/smoke/logs/latest.log')
+        }
+    }
 }

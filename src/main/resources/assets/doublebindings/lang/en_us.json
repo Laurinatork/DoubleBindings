@@ -1,0 +1,10 @@
+{
+  "doublebindings.add": "Add an alternative binding",
+  "doublebindings.alternative": "Alternative %s",
+  "doublebindings.profiles": "Profiles",
+  "doublebindings.profile_name": "Profile name",
+  "doublebindings.create": "Create",
+  "doublebindings.delete": "Delete",
+  "doublebindings.confirm": "Confirm",
+  "doublebindings.invalid_name": "Choose a unique, nonempty name."
+}

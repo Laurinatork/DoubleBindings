@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "doublebindings_test",
+  "version": "1.0.0",
+  "name": "DoubleBindings development tests",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.doublebindings.test.ClientSmokeTest"]
+  },
+  "depends": {
+    "doublebindings": "*",
+    "fabric-api": "*"
+  }
+}

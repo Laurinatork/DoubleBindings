@@ -1,47 +1,36 @@
-DoubleBindings 1.0.0 — Minecraft 1.21.11 / Fabric
+DoubleBindings 2.0
+Minecraft 1.21.11 | Fabric | Java 21
 
-WHAT IT DOES
-Adds alternative keys to existing Minecraft key bindings. For example, a
-binding can be activated by its normal key OR an extra keyboard/mouse key.
-It does not make one key trigger multiple different actions.
+Install Fabric Loader and Fabric API, then place the remapped DoubleBindings
+JAR in your mods folder. Mod Menu 17 is optional.
 
-CONFIGURATION
-After the first launch, edit:
-  .minecraft/config/doublebindings.json
+Open Options > Controls > Key Binds. Each action has a + button for adding
+an alternative. Select the new row and press a keyboard key or mouse button.
+Hold Ctrl, Shift, Alt or Super while choosing a key to create a combination.
+A modifier alone can be bound by pressing and releasing it. Escape cancels
+capture. Use the minus button to remove an alternative.
 
-Example:
-{
-  "key.jump": ["KEYSYM:82"],
-  "key.sneak": ["MOUSE:3"]
-}
+Profiles opens the profile manager. Creating a profile copies the current
+alternative bindings. Switching profiles changes alternatives immediately.
+Vanilla primary bindings remain managed by Minecraft and are shared across
+profiles. Duplicate inputs can trigger multiple actions, including vanilla
+bindings. Review your assignments before playing.
 
-KEY FORMAT
-  KEYSYM:<number>  Keyboard key (GLFW key code)
-  MOUSE:<number>   Mouse button (GLFW button index; 0=left, 1=right, 2=middle)
+Settings are stored in config/doublebindings.json. Version 1 key strings are
+read on startup and migrated when settings are next saved. Back up the file
+before editing it manually.
 
-The example maps R (GLFW key code 82) as an extra jump key, and mouse button
-3 as an extra sneak key. Keep the normal in-game key assignment as-is.
+Build
+  Windows: .\gradlew.bat build
+  Other systems: ./gradlew build
 
-BUILDING THE JAR
-A compiled JAR is not included in this source archive. The build requires
-internet access to download Minecraft/Fabric/Gradle dependencies.
+The remapped JAR is in build/libs. The sources JAR is for development.
+A graphical development-client smoke test is available with
+  .\gradlew.bat verifyClientSmoke
+It exercises the controls list, keyboard combinations, mouse input and
+profile persistence in a separate run/smoke directory.
 
-Option 1 — local build:
-  1. Install JDK 21 and Gradle 8.14.3 or newer compatible with Fabric Loom.
-  2. Open a terminal in this folder.
-  3. Run: gradle build
-  4. Find the JAR in: build/libs/
-
-Option 2 — GitHub Actions:
-  1. Create a GitHub repository and upload the contents of this folder.
-  2. Open the repository's Actions tab.
-  3. Run "Build DoubleBindings" (or push to main/master).
-  4. Download the artifact named "DoubleBindings-1.21.11" from the run.
-
-INSTALLATION
-Put the compiled JAR in .minecraft/mods. Install Fabric Loader for Minecraft
-1.21.11. This is a client-side mod. Back up your config before editing.
-
-NOTE
-The mod only provides alternate local key assignments. Check each server's
-rules before using key-remapping features there. It does not bypass anti-cheat.
+Compatibility
+The mod uses standard Fabric and Minecraft controls. OneClient has not
+been tested directly. Other mods that replace the controls screen or
+modify key dispatch may conflict. Server rules may restrict extra bindings.

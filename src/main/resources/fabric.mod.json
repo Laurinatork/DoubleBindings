@@ -3,16 +3,15 @@
   "id": "doublebindings",
   "version": "${version}",
   "name": "DoubleBindings",
-  "description": "Add alternative keys to existing Minecraft key bindings.",
-  "authors": [
-    "DoubleBindings"
-  ],
+  "description": "Add alternative keyboard and mouse bindings in the controls menu.",
+  "authors": ["Laurinatork"],
   "license": "MIT",
   "environment": "client",
+  "icon": "assets/doublebindings/icon.png",
+  "accessWidener": "doublebindings.accesswidener",
   "entrypoints": {
-    "client": [
-      "com.doublebindings.DoubleBindingsClient"
-    ]
+    "client": ["com.doublebindings.DoubleBindingsClient"],
+    "modmenu": ["com.doublebindings.ModMenuIntegration"]
   },
   "depends": {
     "fabricloader": ">=0.18.1",
@@ -20,7 +19,6 @@
     "java": ">=21",
     "fabric-api": "*"
   },
-  "mixins": [
-    "doublebindings.mixins.json"
-  ]
+  "suggests": { "modmenu": ">=17.0.0" },
+  "mixins": ["doublebindings.mixins.json"]
 }
