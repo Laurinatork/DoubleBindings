@@ -10,6 +10,9 @@ import java.util.Map;
 
 @Mixin(KeyBinding.class)
 public interface KeyBindingAccessor {
+    @Accessor("boundKey")
+    InputUtil.Key doublebindings$getBoundKey();
+
     @Accessor("KEY_TO_BINDINGS")
     static Map<InputUtil.Key, List<KeyBinding>> doublebindings$getKeyToBindings() {
         throw new AssertionError("Mixin accessor was not applied");
