@@ -2,11 +2,11 @@ plugins {
     id 'net.fabricmc.fabric-loom-remap' version '1.14.10'
 }
 
-version = '1.0.0'
+version = '1.0.5'
 group = 'com.doublebindings'
 
 base {
-    archivesName = 'DoubleBindings-1.21.11'
+    archivesName = 'DoubleBindings-1.0.5-1.21.11'
 }
 
 repositories {
