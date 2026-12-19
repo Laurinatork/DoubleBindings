@@ -36,10 +36,12 @@ public final class AlternativeEntry extends ControlsListWidget.Entry {
     public void update() {
         List<Bindings.Chord> keys = Bindings.keys(id);
         if (index >= keys.size()) return;
-        boolean primaryConflict = Bindings.isPrimaryKey(keys.get(index).key());
-        edit.setTooltip(primaryConflict
-                ? net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable("doublebindings.primary_conflict")) : null);
-        edit.setMessage(Editor.selected(id, index) ? (Editor.hasConflict() ? Text.translatable("doublebindings.in_use") : Text.literal("> ... <"))
+        boolean primaryConflict = Bindings.isOwnPrimary(id, keys.get(index).key());
+        boolean selected = Editor.selected(id, index);
+        String hint = selected && Editor.hasConflict() ? "doublebindings.in_use"
+                : primaryConflict ? "doublebindings.primary_conflict" : null;
+        edit.setTooltip(hint == null ? null : net.minecraft.client.gui.tooltip.Tooltip.of(Text.translatable(hint)));
+        edit.setMessage(selected ? Text.literal(Editor.hasConflict() ? "! ..." : "> ... <")
                 : primaryConflict ? keys.get(index).display().copy().formatted(net.minecraft.util.Formatting.RED)
                 : keys.get(index).display());
     }

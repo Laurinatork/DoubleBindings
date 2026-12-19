@@ -22,6 +22,7 @@
   "doublebindings.config.version": "Mod version",
   "doublebindings.config.minecraft": "Minecraft",
   "doublebindings.config.author": "Developer",
-  "doublebindings.in_use": "Already in use",
-  "doublebindings.primary_conflict": "This key is already a primary binding."
+  "doublebindings.in_use": "Already used by this action",
+  "doublebindings.primary_conflict": "This action already uses this key as its primary binding.",
+  "doublebindings.config.description": "Multiple keys per action and shared bindings."
 }

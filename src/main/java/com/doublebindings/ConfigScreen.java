@@ -101,13 +101,14 @@ public final class ConfigScreen extends Screen {
             int y = Math.max(42, height / 2 - 92) + 40;
             String version = net.fabricmc.loader.api.FabricLoader.getInstance()
                     .getModContainer("doublebindings").map(c -> c.getMetadata().getVersion().getFriendlyString())
-                    .orElse("3.0.0");
+                    .orElse("3.1.0");
             context.drawCenteredTextWithShadow(textRenderer, label("version").copy().append(" " + version),
                     width / 2, y, 0xffffffff);
             context.drawCenteredTextWithShadow(textRenderer, label("minecraft").copy().append(" 1.21.11"),
                     width / 2, y + 20, 0xffcccccc);
             context.drawCenteredTextWithShadow(textRenderer, label("author").copy().append(" Laurinatork"),
                     width / 2, y + 40, 0xffcccccc);
+            context.drawCenteredTextWithShadow(textRenderer, label("description"), width / 2, y + 60, 0xffcccccc);
         }
     }
 

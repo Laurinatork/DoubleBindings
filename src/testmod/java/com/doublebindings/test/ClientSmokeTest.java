@@ -1,6 +1,7 @@
 package com.doublebindings.test;
 
 import com.doublebindings.*;
+import com.doublebindings.mixin.KeyBindingAccess;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -33,6 +34,62 @@ public final class ClientSmokeTest implements ClientModInitializer {
         if (!condition) throw new AssertionError(message);
     }
 
+    private static void bind(String id, InputUtil.Key key) {
+        Bindings.add(id);
+        int index = Bindings.keys(id).size() - 1;
+        check(Bindings.set(id, index, new Bindings.Chord(key, 0)), "Shared binding: " + id);
+    }
+
+    private static void sharedInputs(KeyBinding jump, KeyBinding sneak, KeyBinding sprint) {
+        InputUtil.Key original = ((KeyBindingAccess) jump).doublebindings$boundKey();
+        InputUtil.Key shared = InputUtil.Type.KEYSYM.createFromCode(GLFW.GLFW_KEY_R);
+        jump.setBoundKey(shared);
+        KeyBinding.updateKeysByCode();
+        try {
+            // One vanilla primary and two alternatives share the same physical key.
+            bind(sneak.getId(), shared);
+            bind(sprint.getId(), shared);
+            Bindings.add(sneak.getId());
+            check(!Bindings.set(sneak.getId(), 1, new Bindings.Chord(shared, 0)), "Same-action duplicate");
+            Bindings.remove(sneak.getId(), 1);
+            KeyBinding.setKeyPressed(shared, true);
+            KeyBinding.onKeyPressed(shared);
+            check(jump.isPressed() && sneak.isPressed() && sprint.isPressed(), "Three held actions");
+            check(jump.wasPressed() && sneak.wasPressed() && sprint.wasPressed(), "Three press events");
+            check(!jump.wasPressed() && !sneak.wasPressed() && !sprint.wasPressed(), "Duplicate events");
+            Bindings.remove(sneak.getId(), 0);
+            check(jump.isPressed() && sprint.isPressed(), "Removing one action affected another");
+            KeyBinding.setKeyPressed(shared, false);
+            check(!jump.isPressed() && !sprint.isPressed(), "Release shared key");
+            Bindings.remove(sprint.getId(), 0);
+        } finally {
+            KeyBinding.setKeyPressed(shared, false);
+            jump.setBoundKey(original);
+            KeyBinding.updateKeysByCode();
+        }
+
+        // All three actions use the same mouse alternative.
+        InputUtil.Key mouse = InputUtil.Type.MOUSE.createFromCode(4);
+        bind(jump.getId(), mouse);
+        bind(sneak.getId(), mouse);
+        bind(sprint.getId(), mouse);
+        Bindings.load();
+        check(Bindings.keys(jump.getId()).getFirst().key().equals(mouse)
+                && Bindings.keys(sneak.getId()).getFirst().key().equals(mouse)
+                && Bindings.keys(sprint.getId()).getFirst().key().equals(mouse), "Shared keys persisted");
+        KeyBinding.setKeyPressed(mouse, true);
+        KeyBinding.onKeyPressed(mouse);
+        check(jump.isPressed() && sneak.isPressed() && sprint.isPressed(), "Shared mouse hold");
+        check(jump.wasPressed() && sneak.wasPressed() && sprint.wasPressed(), "Shared mouse press");
+        check(!jump.wasPressed() && !sneak.wasPressed() && !sprint.wasPressed(), "Duplicate mouse events");
+        KeyBinding.setKeyPressed(mouse, false);
+        check(!jump.isPressed() && !sneak.isPressed() && !sprint.isPressed(), "Shared mouse release");
+        Bindings.remove(jump.getId(), 0);
+        Bindings.remove(sneak.getId(), 0);
+        Bindings.remove(sprint.getId(), 0);
+        check(((KeyBindingAccess) jump).doublebindings$boundKey().equals(original), "Primary preserved");
+    }
+
     @Override
     public void onInitializeClient() {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -41,6 +98,12 @@ public final class ClientSmokeTest implements ClientModInitializer {
             try {
                 var config = FabricLoader.getInstance().getConfigDir().resolve("doublebindings.json");
                 Files.createDirectories(config.getParent());
+                Files.writeString(config, "{broken");
+                Bindings.load();
+                Bindings.setSettings(ModSettings.DEFAULTS);
+                try (var backups = Files.list(config.getParent())) {
+                    check(backups.anyMatch(p -> p.getFileName().toString().startsWith("doublebindings.json.invalid-")), "Invalid config backup");
+                }
                 Files.writeString(config, "{\"key.jump\":[\"KEYSYM:82\",\"MOUSE:3\"]}");
                 Bindings.load();
                 String jump = client.options.jumpKey.getId();
@@ -50,6 +113,7 @@ public final class ClientSmokeTest implements ClientModInitializer {
                 check(Bindings.keys(jump).size() == 1 && Bindings.settings().enabled(), "V2 migration");
                 Files.writeString(config, "{\"active\":\"Default\",\"profiles\":{\"Default\":{}}}");
                 Bindings.load();
+                sharedInputs(client.options.jumpKey, client.options.sneakKey, client.options.sprintKey);
 
                 check(FabricLoader.getInstance().isModLoaded("modmenu"), "Mod Menu missing");
                 Screen configScreen = new ModMenuIntegration().getModConfigScreenFactory().create(client.currentScreen);
@@ -86,7 +150,10 @@ public final class ClientSmokeTest implements ClientModInitializer {
                 InputUtil.Key ctrl = InputUtil.Type.KEYSYM.createFromCode(GLFW.GLFW_KEY_LEFT_CONTROL);
                 Bindings.add("key.sneak");
                 int last = Bindings.keys("key.sneak").size() - 1;
-                check(!Bindings.set("key.sneak", last, new Bindings.Chord(key, GLFW.GLFW_MOD_CONTROL)), "Duplicate conflict");
+                check(Bindings.set("key.sneak", last, new Bindings.Chord(key, GLFW.GLFW_MOD_CONTROL)), "Shared chord");
+                Bindings.add("key.sneak");
+                check(!Bindings.set("key.sneak", last + 1, new Bindings.Chord(key, GLFW.GLFW_MOD_CONTROL)), "Same-action duplicate");
+                Bindings.remove("key.sneak", last + 1);
                 Bindings.remove("key.sneak", last);
 
                 Bindings.setSettings(ModSettings.DEFAULTS.withKeyboard(false));

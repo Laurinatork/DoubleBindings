@@ -22,6 +22,7 @@
   "doublebindings.config.version": "Mod-Version",
   "doublebindings.config.minecraft": "Minecraft",
   "doublebindings.config.author": "Entwicklung",
-  "doublebindings.in_use": "Bereits belegt",
-  "doublebindings.primary_conflict": "Diese Taste ist bereits als Hauptbelegung vergeben."
+  "doublebindings.in_use": "Diese Aktion nutzt die Taste bereits",
+  "doublebindings.primary_conflict": "Diese Taste ist für diese Aktion bereits als Hauptbelegung vergeben.",
+  "doublebindings.config.description": "Mehrere Tasten pro Aktion und gemeinsame Belegungen."
 }

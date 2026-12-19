@@ -25,6 +25,7 @@ public final class Bindings {
     private record ActiveChord(String action, Chord chord) {}
     private static final Set<ActiveChord> DOWN_ALIASES = new HashSet<>();
     private static String profile = "Default";
+    private static boolean invalidConfig;
     private static ModSettings settings = ModSettings.DEFAULTS;
     private static final int MODIFIERS = GLFW.GLFW_MOD_SHIFT | GLFW.GLFW_MOD_CONTROL
             | GLFW.GLFW_MOD_ALT | GLFW.GLFW_MOD_SUPER;
@@ -50,6 +51,8 @@ public final class Bindings {
     }
 
     public static void load() {
+        releaseAliases();
+        invalidConfig = false;
         PROFILES.clear();
         settings = ModSettings.DEFAULTS;
         profile = "Default";
@@ -57,6 +60,8 @@ public final class Bindings {
         if (Files.exists(path)) {
             try {
                 JsonObject root = JSON.fromJson(Files.readString(path), JsonObject.class);
+                if (root == null || (root.has("profiles") && !root.get("profiles").isJsonObject()))
+                    throw new JsonParseException("Invalid configuration structure");
                 if (root != null && root.has("settings") && root.get("settings").isJsonObject())
                     settings = ModSettings.read(root.getAsJsonObject("settings"));
                 if (root != null && root.has("profiles") && root.get("profiles").isJsonObject()) {
@@ -70,6 +75,7 @@ public final class Bindings {
                     PROFILES.put(profile, readBindings(root));
                 }
             } catch (IOException | RuntimeException ex) {
+                invalidConfig = true;
                 LOG.warn("Could not read {}", path, ex);
             }
         }
@@ -109,6 +115,7 @@ public final class Bindings {
 
     public static ModSettings settings() { return settings; }
     public static void setSettings(ModSettings value) {
+        releaseAliases();
         settings = Objects.requireNonNull(value);
         save();
     }
@@ -150,36 +157,28 @@ public final class Bindings {
         List<Chord> keys = current().get(id);
         if (keys == null || index < 0 || index >= keys.size() || chord.key().equals(InputUtil.UNKNOWN_KEY))
             return false;
-        for (var entry : current().entrySet()) {
-            List<Chord> alternatives = entry.getValue();
-            for (int i = 0; i < alternatives.size(); i++) {
-                if (entry.getKey().equals(id) && i == index) continue;
-                if (alternatives.get(i).equals(chord)) return false;
-            }
+        for (int i = 0; i < keys.size(); i++) {
+            if (i != index && keys.get(i).equals(chord)) return false;
         }
-        if (isPrimaryKey(chord.key())) return false;
+        if (isOwnPrimary(id, chord.key())) return false;
+        releaseAction(id);
         keys.set(index, chord);
         save();
         return true;
     }
-    public static boolean isPrimaryKey(InputUtil.Key key) {
-        var client = net.minecraft.client.MinecraftClient.getInstance();
-        if (client == null || client.options == null || client.options.allKeys == null) return false;
-        for (KeyBinding binding : client.options.allKeys) {
-            if (((KeyBindingAccess) binding).doublebindings$boundKey().equals(key)) return true;
-        }
-        return false;
+    public static boolean isOwnPrimary(String id, InputUtil.Key key) {
+        KeyBinding target = KeyBinding.byId(id);
+        return target != null && ((KeyBindingAccess) target).doublebindings$boundKey().equals(key);
     }
-
     public static void remove(String id, int index) {
         List<Chord> keys = current().get(id);
         if (keys == null || index < 0 || index >= keys.size()) return;
+        releaseAction(id);
         keys.remove(index);
         if (keys.isEmpty()) current().remove(id);
         save();
     }
     private static void save() {
-        releaseAliases();
         JsonObject root = new JsonObject();
         root.addProperty("schemaVersion", 3);
         root.add("settings", settings.write());
@@ -204,9 +203,18 @@ public final class Bindings {
         Path path = file();
         try {
             Files.createDirectories(path.getParent());
+            if (invalidConfig && Files.exists(path)) {
+                Path backup = path.resolveSibling(path.getFileName() + ".invalid-" + System.currentTimeMillis());
+                Files.copy(path, backup);
+                invalidConfig = false;
+            }
             Path temporary = path.resolveSibling(path.getFileName() + ".tmp");
             Files.writeString(temporary, JSON.toJson(root), StandardCharsets.UTF_8);
-            Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+            try {
+                Files.move(temporary, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException ex) {
+                Files.move(temporary, path, StandardCopyOption.REPLACE_EXISTING);
+            }
         } catch (IOException ex) {
             LOG.warn("Could not save {}", path, ex);
         }
@@ -229,8 +237,7 @@ public final class Bindings {
     }
     private static boolean matches(Chord chord, int modifiers) {
         return settings.enabled() && (chord.key.getCategory() == InputUtil.Type.MOUSE ? settings.mouse() : settings.keyboard())
-                && HELD.contains(chord.key) && (modifiers & ~modifierFor(chord.key)) == chord.modifiers
-                && !isPrimaryKey(chord.key);
+                && HELD.contains(chord.key) && (modifiers & ~modifierFor(chord.key)) == chord.modifiers;
     }
     public static void onPress(InputUtil.Key key) {
         if (!settings.enabled()) return;
@@ -268,6 +275,15 @@ public final class Bindings {
             if (!HELD.contains(primary)) target.setPressed(active);
         });
     }
+    private static void releaseAction(String id) {
+        if (ACTIVE.remove(id)) {
+            KeyBinding target = KeyBinding.byId(id);
+            if (target != null && !HELD.contains(((KeyBindingAccess) target).doublebindings$boundKey()))
+                target.setPressed(false);
+        }
+        DOWN_ALIASES.removeIf(state -> state.action().equals(id));
+    }
+
     private static void releaseAliases() {
         for (String id : ACTIVE) {
             KeyBinding target = KeyBinding.byId(id);
