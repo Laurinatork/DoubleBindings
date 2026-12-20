@@ -13,6 +13,8 @@ public final class DoubleBindingsClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Bindings.load();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STOPPING
+                .register(client -> Bindings.finishWrites());
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             if (!(screen instanceof KeybindsScreen)) return;
             Screens.getButtons(screen).add(ButtonWidget.builder(Text.translatable("doublebindings.profiles"),

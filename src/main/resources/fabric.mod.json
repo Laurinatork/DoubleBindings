@@ -3,15 +3,21 @@
   "id": "doublebindings",
   "version": "${version}",
   "name": "DoubleBindings",
-  "description": "Add alternative keyboard and mouse bindings in the controls menu.",
-  "authors": ["Laurinatork"],
+  "description": "Manage shared keyboard and mouse alternatives with profiles and a searchable dashboard.",
+  "authors": [
+    "Laurinatork"
+  ],
   "license": "MIT",
   "environment": "client",
   "icon": "assets/doublebindings/icon.png",
   "accessWidener": "doublebindings.accesswidener",
   "entrypoints": {
-    "client": ["com.doublebindings.DoubleBindingsClient"],
-    "modmenu": ["com.doublebindings.ModMenuIntegration"]
+    "client": [
+      "com.doublebindings.DoubleBindingsClient"
+    ],
+    "modmenu": [
+      "com.doublebindings.ModMenuIntegration"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.18.1",
@@ -19,6 +25,13 @@
     "java": ">=21",
     "fabric-api": "*"
   },
-  "suggests": { "modmenu": ">=17.0.0" },
-  "mixins": ["doublebindings.mixins.json"]
+  "suggests": {
+    "modmenu": ">=17.0.0"
+  },
+  "mixins": [
+    "doublebindings.mixins.json"
+  ],
+  "contact": {
+    "sources": "https://github.com/Laurinatork/DoubleBindings"
+  }
 }

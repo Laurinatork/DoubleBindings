@@ -38,13 +38,35 @@ public final class ProfileScreen extends Screen {
             else feedback = Text.translatable("doublebindings.invalid_name");
         }).dimensions(left + 216, top, 84, 20).build());
 
+        addDrawableChild(ButtonWidget.builder(Text.translatable("doublebindings.v4.rename_active"), button -> {
+            if (Bindings.renameProfile(Bindings.profile(), name.getText())) reopen(0);
+            else feedback = Text.translatable("doublebindings.invalid_name");
+        }).dimensions(left, top + 24, 148, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.translatable("doublebindings.v4.make_default"), button -> {
+            Bindings.setDefaultProfile(Bindings.profile());
+            reopen(page);
+        }).dimensions(left + 152, top + 24, 148, 20).build());
+
+        addDrawableChild(ButtonWidget.builder(Text.translatable("doublebindings.v4.export"), button -> {
+            if (client != null) {
+                client.keyboard.setClipboard(Bindings.exportProfile());
+                feedback = Text.translatable("doublebindings.v4.exported");
+            }
+        }).dimensions(left, top + 48, 148, 20).build());
+        addDrawableChild(ButtonWidget.builder(Text.translatable("doublebindings.v4.import"), button -> {
+            if (client != null) {
+                if (Bindings.importProfile(client.keyboard.getClipboard())) reopen(0);
+                else feedback = Text.translatable("doublebindings.v4.import_failed");
+            }
+        }).dimensions(left + 152, top + 48, 148, 20).build());
+
         List<String> profiles = Bindings.profiles();
-        int pageSize = Math.max(1, Math.min(5, (height - top - 92) / 24));
+        int pageSize = Math.max(1, Math.min(5, (height - top - 140) / 24));
         int start = Math.min(page * pageSize, Math.max(0, profiles.size() - 1));
         for (int i = start; i < Math.min(start + pageSize, profiles.size()); i++) {
             String item = profiles.get(i);
-            int y = top + 28 + (i - start) * 24;
-            String label = item.equals(Bindings.profile()) ? "✓ " + item : item;
+            int y = top + 76 + (i - start) * 24;
+            String label = (item.equals(Bindings.profile()) ? "✓ " : "") + item + (item.equals(Bindings.defaultProfile()) ? " ★" : "");
             addDrawableChild(ButtonWidget.builder(Text.literal(label), button -> {
                 Bindings.selectProfile(item);
                 reopen(page);
@@ -63,7 +85,7 @@ public final class ProfileScreen extends Screen {
             delete.active = profiles.size() > 1;
             addDrawableChild(delete);
         }
-        int bottom = top + 32 + Math.min(pageSize, profiles.size() - start) * 24;
+        int bottom = top + 80 + Math.min(pageSize, profiles.size() - start) * 24;
         ButtonWidget previous = ButtonWidget.builder(Text.literal("‹"), button -> reopen(page - 1))
                 .dimensions(left, bottom, 28, 20).build();
         previous.active = page > 0;

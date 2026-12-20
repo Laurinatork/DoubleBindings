@@ -30,6 +30,17 @@ public final class ClientSmokeTest implements ClientModInitializer {
         button.onPress(new KeyInput(257, 0, 0));
     }
 
+    private static void click(Screen screen, String label) {
+        ButtonWidget button = screen.children().stream().filter(e -> e instanceof ButtonWidget b && b.visible
+                && b.active && b.getMessage().equals(DashboardScreen.label(label)))
+                .map(e -> (ButtonWidget) e).findFirst().orElseThrow();
+        button.onPress(new KeyInput(257, 0, 0));
+    }
+    private static void selectRow(Screen screen) {
+        ButtonWidget button = screen.children().stream().filter(e -> e instanceof ButtonWidget b && b.visible
+                && b.getMessage().getString().startsWith("□")).map(e -> (ButtonWidget) e).findFirst().orElseThrow();
+        button.onPress(new KeyInput(257, 0, 0));
+    }
     private static void check(boolean condition, String message) {
         if (!condition) throw new AssertionError(message);
     }
@@ -104,6 +115,7 @@ public final class ClientSmokeTest implements ClientModInitializer {
                 try (var backups = Files.list(config.getParent())) {
                     check(backups.anyMatch(p -> p.getFileName().toString().startsWith("doublebindings.json.invalid-")), "Invalid config backup");
                 }
+                Bindings.saveNow();
                 Files.writeString(config, "{\"key.jump\":[\"KEYSYM:82\",\"MOUSE:3\"]}");
                 Bindings.load();
                 String jump = client.options.jumpKey.getId();
@@ -117,8 +129,101 @@ public final class ClientSmokeTest implements ClientModInitializer {
 
                 check(FabricLoader.getInstance().isModLoaded("modmenu"), "Mod Menu missing");
                 Screen configScreen = new ModMenuIntegration().getModConfigScreenFactory().create(client.currentScreen);
-                check(configScreen instanceof ConfigScreen, "Mod Menu factory");
+                check(configScreen instanceof DashboardScreen, "Mod Menu dashboard factory");
                 client.setScreen(configScreen);
+                InputUtil.Key shared = InputUtil.Type.KEYSYM.createFromCode(GLFW.GLFW_KEY_R);
+                bind(client.options.jumpKey.getId(), shared);
+                bind(client.options.sneakKey.getId(), shared);
+                var jumpChord = new Bindings.Chord(shared, 0);
+                Bindings.setInfo(client.options.jumpKey.getId(), jumpChord, "Test jump", false);
+                Bindings.load();
+                check(!Bindings.info(client.options.jumpKey.getId(), jumpChord).enabled(), "Disabled persisted");
+                var catalog = new BindingCatalog();
+                check(catalog.total() == 2 && catalog.enabled() == 1 && catalog.disabled() == 1, "Catalog counts");
+                check(catalog.query("Test jump", BindingCatalog.Filter.DISABLED, BindingCatalog.Sort.NAME).size() == 1,
+                        "Search and filter");
+                KeyBinding.setKeyPressed(shared, true);
+                KeyBinding.onKeyPressed(shared);
+                check(!client.options.jumpKey.isPressed() && !client.options.jumpKey.wasPressed(), "Disabled alternative");
+                check(client.options.sneakKey.isPressed() && client.options.sneakKey.wasPressed(), "Other action unaffected");
+                KeyBinding.setKeyPressed(shared, false);
+                client.setScreen(new DashboardScreen(null));
+                var search = client.currentScreen.children().stream()
+                        .filter(e -> e instanceof net.minecraft.client.gui.widget.TextFieldWidget)
+                        .map(e -> (net.minecraft.client.gui.widget.TextFieldWidget) e).findFirst().orElseThrow();
+                search.setText("Test jump");
+                var edit = client.currentScreen.children().stream().filter(e -> e instanceof ButtonWidget b
+                        && b.getMessage().equals(DashboardScreen.label("edit")) && b.visible)
+                        .map(e -> (ButtonWidget) e).findFirst().orElseThrow();
+                edit.onPress(new KeyInput(257, 0, 0));
+                check(client.currentScreen instanceof BindingDetailScreen, "Open binding editor");
+                var detailButtons = client.currentScreen.children().stream().filter(e -> e instanceof ButtonWidget)
+                        .map(e -> (ButtonWidget) e).toList();
+                detailButtons.stream().filter(b -> b.getMessage().equals(DashboardScreen.label("disabled")))
+                        .findFirst().orElseThrow().onPress(new KeyInput(257, 0, 0));
+                detailButtons.stream().filter(b -> b.getMessage().equals(DashboardScreen.label("save")))
+                        .findFirst().orElseThrow().onPress(new KeyInput(257, 0, 0));
+                check(Bindings.info(client.options.jumpKey.getId(), jumpChord).enabled(), "Editor save");
+                // Clear the search to select both rows.
+                var allSearch = client.currentScreen.children().stream()
+                        .filter(e -> e instanceof net.minecraft.client.gui.widget.TextFieldWidget)
+                        .map(e -> (net.minecraft.client.gui.widget.TextFieldWidget) e).findFirst().orElseThrow();
+                allSearch.setText("");
+                selectRow(client.currentScreen);
+                if (client.currentScreen.children().stream().noneMatch(e -> e instanceof ButtonWidget b && b.visible
+                        && b.getMessage().getString().equals("□"))) {
+                    client.currentScreen.children().stream().filter(e -> e instanceof ButtonWidget b && b.active
+                            && b.getMessage().getString().equals("›")).map(e -> (ButtonWidget) e)
+                            .findFirst().orElseThrow().onPress(new KeyInput(257, 0, 0));
+                }
+                selectRow(client.currentScreen);
+                click(client.currentScreen, "disable_selected");
+                check(!Bindings.info(client.options.jumpKey.getId(), jumpChord).enabled()
+                        && !Bindings.info(client.options.sneakKey.getId(), jumpChord).enabled(), "Bulk disable");
+                click(client.currentScreen, "undo");
+                check(Bindings.info(client.options.jumpKey.getId(), jumpChord).enabled(), "Undo");
+                click(client.currentScreen, "redo");
+                check(!Bindings.info(client.options.jumpKey.getId(), jumpChord).enabled(), "Redo");
+                click(client.currentScreen, "undo");
+                selectRow(client.currentScreen);
+                click(client.currentScreen, "delete_selected");
+                click(client.currentScreen, "confirm_delete");
+                click(client.currentScreen, "undo");
+                check(Bindings.keys(client.options.jumpKey.getId()).contains(jumpChord)
+                        && Bindings.keys(client.options.sneakKey.getId()).contains(jumpChord), "Delete and undo");
+                click(client.currentScreen, "statistics");
+                check(client.currentScreen instanceof StatisticsScreen, "Statistics screen");
+                client.currentScreen.close();
+                client.setScreen(new CreateBindingScreen(client.currentScreen));
+                client.currentScreen.children().stream().filter(e -> e instanceof ButtonWidget b
+                        && b.getMessage().equals(DashboardScreen.label("choose_key")))
+                        .map(e -> (ButtonWidget) e).findFirst().orElseThrow().onPress(new KeyInput(257, 0, 0));
+                client.currentScreen.keyPressed(new KeyInput(GLFW.GLFW_KEY_F8, 0, 0));
+                var actionSearch = client.currentScreen.children().stream()
+                        .filter(e -> e instanceof net.minecraft.client.gui.widget.TextFieldWidget)
+                        .map(e -> (net.minecraft.client.gui.widget.TextFieldWidget) e).toList().getLast();
+                actionSearch.setText(client.options.jumpKey.getId());
+                selectRow(client.currentScreen);
+                actionSearch.setText(client.options.sneakKey.getId());
+                selectRow(client.currentScreen);
+                click(client.currentScreen, "create_binding");
+                var f8 = new Bindings.Chord(InputUtil.Type.KEYSYM.createFromCode(GLFW.GLFW_KEY_F8), 0);
+                check(Bindings.keys(client.options.jumpKey.getId()).contains(f8)
+                        && Bindings.keys(client.options.sneakKey.getId()).contains(f8), "Multi-action creation");
+                Bindings.remove(client.options.jumpKey.getId(), 1);
+                Bindings.remove(client.options.sneakKey.getId(), 1);
+                check(Bindings.createProfile("Settings test"), "Profile copy");
+                Bindings.setSettings(ModSettings.DEFAULTS.withMouse(false));
+                check(Bindings.renameProfile("Settings test", "Renamed"), "Profile rename");
+                Bindings.selectProfile("Default");
+                check(Bindings.settings().mouse(), "Profile settings isolation");
+                Bindings.setDefaultProfile("Renamed");
+                Bindings.load();
+                check(Bindings.profile().equals("Renamed") && !Bindings.settings().mouse(), "Default profile persistence");
+                Bindings.deleteProfile("Renamed");
+                Bindings.remove(client.options.jumpKey.getId(), 0);
+                Bindings.remove(client.options.sneakKey.getId(), 0);
+                client.setScreen(new ConfigScreen(null));
                 press(client.currentScreen, "enabled", true);
                 check(!Bindings.settings().enabled(), "Enable toggle");
                 Bindings.load();
@@ -215,6 +320,14 @@ public final class ClientSmokeTest implements ClientModInitializer {
                 Bindings.remove(jump, 0);
                 Bindings.deleteProfile("Smoke");
                 client.setScreen(new ProfileScreen(client.currentScreen, 0));
+                String exported = Bindings.exportProfile();
+                String beforeImport = Bindings.profile();
+                check(!Bindings.importProfile("{broken"), "Invalid import rejected");
+                check(Bindings.importProfile(exported), "Profile import");
+                check(!Bindings.profile().equals(beforeImport), "Import does not overwrite");
+                Bindings.deleteProfile(Bindings.profile());
+                Bindings.selectProfile(beforeImport);
+                com.doublebindings.CatalogChecks.run();
                 result = "PASS";
                 System.out.println("DOUBLEBINDINGS_SMOKE_PASS");
             } catch (Throwable ex) {

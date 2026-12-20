@@ -113,7 +113,7 @@ public final class ConfigScreen extends Screen {
             int y = 72;
             String version = net.fabricmc.loader.api.FabricLoader.getInstance()
                     .getModContainer("doublebindings").map(c -> c.getMetadata().getVersion().getFriendlyString())
-                    .orElse("3.1.1");
+                    .orElse("4.0.0");
             context.drawCenteredTextWithShadow(textRenderer, label("version").copy().append(" " + version),
                     width / 2, y, 0xffffffff);
             context.drawCenteredTextWithShadow(textRenderer, label("minecraft").copy().append(" 1.21.11"),
